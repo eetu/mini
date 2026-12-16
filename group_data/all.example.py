@@ -50,7 +50,7 @@ OLLAMA = {
     "models": [
         "gemma4:26b",
         "gemma4:e4b",
-        # Embedding model for RAG / semantic search via /api/embeddings.
+        # Embedding model for RAG / semantic search via /api/embed.
         # embeddinggemma:300m: 300M params, 768-dim (Matryoshka-truncatable
         # to 512/256/128), ~622 MB, 100+ languages including Finnish.
         # Released Sep 2025; SoTA for sub-500M multilingual embeddings.
@@ -87,8 +87,7 @@ CADDY = {
 
 # Whisper.cpp — speech-to-text. The Homebrew formula disables the HTTP server
 # (`WHISPER_BUILD_SERVER=OFF`), so tasks/whisper.py clones whisper.cpp at this
-# tag and builds `whisper-server` from source via cmake. Model defaults to
-# Large-v3-turbo q5_0 (~574 MB; ~50x realtime on M4 Pro). Other models from
+# tag and builds `whisper-server` from source via cmake. Models come from
 # https://huggingface.co/ggerganov/whisper.cpp/tree/main.
 WHISPER = {
     "version": "v1.9.3",
@@ -106,11 +105,6 @@ WHISPER = {
     "require_api_key": False,
 }
 
-# Piper TTS — text-to-speech. Pure-Python install via uv venv pulling
-# piper-tts from PyPI; tasks/piper.py wraps it in a tiny FastAPI service
-# exposing OpenAI-compatible `/v1/audio/speech`. Voices download from the
-# rhasspy/piper-voices HF repo. Pin piper-tts version to the latest PyPI
-# release that ships an arm64 macOS wheel.
 # Scribe-press — Audible AAX/AAXC decrypt + remux worker. Compiled from
 # source at the tip of the tracked branch on https://github.com/eetu/scribe.
 # Tracks a moving branch (default `main`), same vibe as the raspi-side
@@ -133,6 +127,10 @@ SCRIBE_PRESS = {
     "require_api_key": True,
 }
 
+# Piper TTS — text-to-speech. Pure-Python install via uv venv pulling
+# piper-tts from PyPI, served by files/piper-server.py (`POST /`, `GET /voices`).
+# Voices download from the rhasspy/piper-voices HF repo. Pin piper-tts version
+# to the latest PyPI release that ships an arm64 macOS wheel.
 PIPER = {
     "version": "1.8.0",  # piper-tts on PyPI
     "port": 8192,
@@ -152,17 +150,17 @@ PIPER = {
     "require_api_key": False,
 }
 
-# ComfyUI — opinionated img2img stack built around Flux.1 Kontext [dev] FP8.
+# ComfyUI — opinionated image stack: Flux.1 Kontext [dev] and Flux.1 Fill [dev]
+# for editing, Z-Image Turbo for text to image, all as GGUF.
 # tasks/comfyui.py installs ComfyUI from the GitHub source tarball for
 # COMFYUI["version"] into /Applications/ComfyUI/, builds a `.venv` via `uv`
-# from requirements.txt, and pulls a fixed set of weights for Flux Kontext
-# img2img: the FP8 diffusion model, T5-XXL + CLIP-L text encoders, and the
-# Flux VAE. Model URLs and target subdirs live in tasks/comfyui.py — not here
-# — because the stack is intentionally not user-configurable. The
+# from requirements.txt, and pulls a fixed set of weights. Model URLs and
+# target subdirs live in tasks/comfyui.py — not here — because the stack is
+# intentionally not user-configurable. The
 # LaunchDaemon runs `.venv/bin/python main.py` bound to 127.0.0.1, and Caddy
 # gates the LAN-facing port the same way it does ollama.
 #
-# Memory: Flux Kontext FP8 needs ~12 GB resident; loading alongside Gemma 26B
+# Memory: Flux Kontext needs ~14 GB resident; loading alongside Gemma 26B
 # (~18 GB) will OOM. The calling app is expected to coordinate eviction —
 # send `"keep_alive": 0` to ollama before invoking ComfyUI, or rely on a short
 # OLLAMA["keep_alive"]. ComfyUI keeps the checkpoint in RAM until process exit.
