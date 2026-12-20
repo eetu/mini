@@ -9,6 +9,30 @@ Replace `192.168.x.y` with the Mac's address. If a service
 
 ## Chat
 
+### oMLX + Splash (OpenAI / Anthropic API, port 8194)
+
+oMLX runs side-by-side with Ollama and exposes OpenAI (`/v1/*`) and Anthropic (`/v1/messages`)
+endpoints, with a paged SSD KV cache and Splash DFlash 2 speculative decoding on GGUF models:
+
+```sh
+export OPENAI_BASE_URL=http://192.168.x.y:8194/v1
+export OPENAI_API_KEY="$(op read "op://mini/omlx/api_key")"   # or any dummy value if auth is off
+
+curl http://192.168.x.y:8194/v1/models
+curl http://192.168.x.y:8194/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "gemma-4-26b-a4b-4bit", "messages": [{"role": "user", "content": "hello"}]}'
+```
+
+oMLX's admin UI is at `http://192.168.x.y:8194/admin` (unless `OMLX["headless"]` is `True`).
+To unload a model before running ComfyUI:
+
+```sh
+curl -X POST http://192.168.x.y:8194/admin/api/models/<url-encoded-model-id>/unload
+```
+
+### Ollama (port 11434)
+
 ```sh
 curl http://192.168.x.y:11434/api/generate \
   -d '{"model": "gemma4:26b", "prompt": "hello", "stream": false}'
@@ -29,6 +53,12 @@ for it to load. Send `"keep_alive": "1h"` with a request to keep it longer.
 ## Embeddings
 
 ```sh
+# oMLX (OpenAI-compatible)
+curl http://192.168.x.y:8194/v1/embeddings \
+  -H "Content-Type: application/json" \
+  -d '{"model": "embeddinggemma-300m-bf16", "input": "hello world"}'
+
+# Ollama
 curl http://192.168.x.y:11434/api/embed \
   -d '{"model": "embeddinggemma:300m", "input": "hello world"}'
 ```

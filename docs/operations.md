@@ -35,6 +35,7 @@ stored elsewhere and stay.
 | Service | Setting | Deleted by an update |
 |---|---|---|
 | Ollama | `OLLAMA["version"]` | `/Applications/Ollama.app` |
+| oMLX | `OMLX["version"]` | `/Applications/oMLX.app` |
 | ComfyUI | `COMFYUI["version"]` | `/Applications/ComfyUI`, including custom nodes and the images in its `input` and `output` folders |
 | whisper.cpp | `WHISPER["version"]` | `/Applications/whisper.cpp` |
 | Piper | `PIPER["version"]` | `/Applications/piper` |
@@ -47,7 +48,8 @@ version as its hub.
 
 | To change | Edit |
 |---|---|
-| Chat and embedding models | `OLLAMA["models"]`, with names from [ollama.com](https://ollama.com/library) |
+| Chat and embedding models (Ollama) | `OLLAMA["models"]`, with names from [ollama.com](https://ollama.com/library) |
+| Chat, embedding and Splash models (oMLX) | `OMLX["models"]` (HuggingFace MLX repos) and `OMLX["splash"]["models"]` (GGUF + DFlash2 draft pairs) |
 | Speech recognition | `WHISPER["model_filename"]`, from [this list](https://huggingface.co/ggerganov/whisper.cpp/tree/main) |
 | Voices | `PIPER["voices"]`, from [this list](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/VOICES.md). The first one is the default. |
 
@@ -80,7 +82,7 @@ To restart a service yourself, and free the memory its model holds:
 sudo launchctl kickstart -k system/com.eetu.comfyui
 ```
 
-The other names are `com.eetu.ollama`, `com.eetu.whisper`, `com.eetu.piper` and
+The other names are `com.eetu.ollama`, `com.eetu.omlx`, `com.eetu.whisper`, `com.eetu.piper` and
 `com.eetu.caddy`.
 
 **Screen Sharing refuses to connect** ("cannot share screen"): switch it off and on once at

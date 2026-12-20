@@ -20,7 +20,7 @@ import textwrap
 
 from pyinfra.operations import files, server
 
-from group_data.all import COMFYUI, OLLAMA, PIPER, WHISPER
+from group_data.all import COMFYUI, OLLAMA, OMLX, PIPER, WHISPER
 from tasks.util import kickstart_if_changed
 
 LABEL = "com.eetu.healthcheck"
@@ -35,6 +35,7 @@ CURL_TIMEOUT = 5
 # (launchd label, healthcheck URL). We probe the internal loopback port so the
 # check exercises only the upstream service, not Caddy or pf.
 # - ollama  /api/tags        — daemon-level readiness, no model load
+# - omlx    /health          — daemon-level readiness, no model load
 # - comfyui /system_stats    — JSON OK once the workflow runtime is up
 # - whisper /                — whisper-server's index page returns 200 on GET
 # - piper   /voices          — POST-only / returns 405 to GET; /voices is a
@@ -42,6 +43,11 @@ CURL_TIMEOUT = 5
 #                              doubles as the readiness probe
 CHECKS = (
     ("com.eetu.ollama", f"http://127.0.0.1:{OLLAMA['internal_port']}/api/tags"),
+    *(
+        [("com.eetu.omlx", f"http://127.0.0.1:{OMLX['internal_port']}/health")]
+        if OMLX.get("enabled")
+        else []
+    ),
     ("com.eetu.comfyui", f"http://127.0.0.1:{COMFYUI['internal_port']}/system_stats"),
     ("com.eetu.whisper", f"http://127.0.0.1:{WHISPER['internal_port']}/"),
     ("com.eetu.piper", f"http://127.0.0.1:{PIPER['internal_port']}/voices"),

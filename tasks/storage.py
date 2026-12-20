@@ -20,6 +20,8 @@ from pyinfra.operations import server
 
 EXCLUDED_PATHS = (
     "/Users/Shared/ollama-models",
+    "/Users/Shared/omlx-models",
+    "/Users/Shared/omlx-cache",
     "/Users/Shared/comfyui-models",
     "/Users/Shared/whisper-models",
     "/Users/Shared/piper-voices",

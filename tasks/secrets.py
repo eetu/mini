@@ -17,6 +17,7 @@ from group_data.all import (
     FINKEYB,
     MLFLOW,
     OLLAMA,
+    OMLX,
     PIPER,
     SCRIBE_PRESS,
     WHISPER,
@@ -55,6 +56,21 @@ else:
     files.file(
         name="Remove /etc/secrets/ollama.env (auth disabled)",
         path="/etc/secrets/ollama.env",
+        present=False,
+    )
+
+# --- oMLX API key (only when enabled and auth is enabled) ---
+
+if OMLX.get("enabled") and OMLX.get("require_api_key"):
+    _put_secret(
+        "omlx.env",
+        f"OMLX_API_KEY={vault.omlx_api_key()}\n",
+        "/etc/secrets/omlx.env",
+    )
+else:
+    files.file(
+        name="Remove /etc/secrets/omlx.env (auth disabled)",
+        path="/etc/secrets/omlx.env",
         present=False,
     )
 

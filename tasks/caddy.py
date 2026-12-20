@@ -13,7 +13,7 @@ import io
 
 from pyinfra.operations import files, server
 
-from group_data.all import COMFYUI, MLFLOW, OLLAMA, PIPER, SCRIBE_PRESS, WHISPER
+from group_data.all import COMFYUI, MLFLOW, OLLAMA, OMLX, PIPER, SCRIBE_PRESS, WHISPER
 from tasks.util import kickstart_if_changed
 
 LABEL = "com.eetu.caddy"
@@ -24,6 +24,7 @@ LABEL = "com.eetu.caddy"
 # must match what tasks/secrets.py writes into /etc/secrets/<name>.env.
 SERVICES = (
     ("ollama", OLLAMA, "OLLAMA_API_KEY"),
+    *([("omlx", OMLX, "OMLX_API_KEY")] if OMLX.get("enabled") else []),
     ("comfyui", COMFYUI, "COMFYUI_API_KEY"),
     ("whisper", WHISPER, "WHISPER_API_KEY"),
     ("piper", PIPER, "PIPER_API_KEY"),

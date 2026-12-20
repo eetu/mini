@@ -37,6 +37,7 @@ LOG_PATH = "/opt/homebrew/var/log/log-rotate.log"
 ROTATIONS = (
     ("/opt/homebrew/var/log/ollama.log", 7),
     ("/opt/homebrew/var/log/ollama-warmup.log", 3),
+    ("/opt/homebrew/var/log/omlx.log", 7),
     ("/opt/homebrew/var/log/comfyui.log", 7),
     ("/opt/homebrew/var/log/whisper.log", 7),
     ("/opt/homebrew/var/log/piper.log", 7),

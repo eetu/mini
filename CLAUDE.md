@@ -58,6 +58,7 @@ The same pattern as raspi systemd, swapped for launchd:
 
 ```
 LAN client  ─►  http://192.168.1.155:11434  ─►  Caddy  ─►  127.0.0.1:11435  ─►  Ollama
+LAN client  ─►  http://192.168.1.155:8194   ─►  Caddy  ─►  127.0.0.1:8195   ─►  oMLX (+ Splash)
 LAN client  ─►  http://192.168.1.155:8188   ─►  Caddy  ─►  127.0.0.1:8189   ─►  ComfyUI
 LAN client  ─►  http://192.168.1.155:8190   ─►  Caddy  ─►  127.0.0.1:8191   ─►  Whisper.cpp
 LAN client  ─►  http://192.168.1.155:8192   ─►  Caddy  ─►  127.0.0.1:8193   ─►  Piper
@@ -67,6 +68,7 @@ ai.<domain> ─►  raspi Traefik (TLS termination)  ─►  http://192.168.1.15
 
 - **Caddy** owns every LAN-facing port via one daemon. `tasks/caddy.py` iterates over a `SERVICES` tuple — adding a service is a one-line append. Each site block gates on `Authorization: Bearer` independently when its `require_api_key` flag is True. Adds `X-Forwarded-For` upstream so service logs record the originating LAN client. Access log auto-rotates via `roll_size`/`roll_keep`.
 - **Ollama** binds to `127.0.0.1:{OLLAMA["internal_port"]}` — never reachable except through Caddy. Installed from the official `Ollama.app` zip (not Homebrew — that build omits parts of the image-gen runtime). Optional boot-time warmup via `OLLAMA["warmup_model"]` so the first request after reboot doesn't pay the cold-load.
+- **oMLX + Splash** (`tasks/omlx.py`, optional via `OMLX["enabled"]`) binds to `127.0.0.1:{OMLX["internal_port"]}` behind Caddy `:8194`, running side-by-side with Ollama for benchmarking. Installed from the official `oMLX-<version>-<macos>.dmg` GitHub release into `/Applications/oMLX.app` (ships pre-compiled native custom Metal kernels without needing full Xcode on the Mini, matching Ollama's `.app` pattern), with Splash installed via Homebrew (`incoai/tap/splash`). Native MLX serving with continuous batching, a paged SSD KV cache under `/Users/Shared/omlx-cache`, OpenAI (`/v1/*`) + Anthropic (`/v1/messages`) APIs, and Splash as an external Metal engine for DFlash 2 speculative decoding on GGUF models (e.g. `Qwen4-35B-A3B-UD-IQ4_XS` + `incoai/Qwen4-35B-A3B-DFlash2`). Loopback bind allows `skip_api_key_verification: true` in `/Users/Shared/omlx-home/.omlx/settings.json` so Caddy owns LAN auth and `../chat` can unload models via `POST /admin/api/models/{id}/unload` before ComfyUI runs or when switching large models. oMLX also enforces `default_model_ttl` (15m idle unload) and `max_model_memory` (18 GB LRU eviction) across both MLX and Splash subprocesses while keeping the SSD KV cache intact.
 - **ComfyUI** binds to `127.0.0.1:{COMFYUI["internal_port"]}`. Opinionated stack: Flux.1 Kontext [dev] GGUF for edit-by-reference img2img + Flux.1 Fill [dev] GGUF for masked inpaint/outpaint + Z-Image Turbo GGUF for pure txt2img, all on MPS (FP8 unsupported on the MPS backend), weights pulled from HuggingFace by `tasks/comfyui.py`. Only one diffusion model is resident per request — workflow selects which. Z-Image txt2img replaces Ollama's experimental MLX imagegen runner, which panics on z-image-turbo / flux2-klein (ollama/ollama#16079, still open as of v0.24); ComfyUI runs the same model cleanly. Z-Image loads via the same city96 `UnetLoaderGGUF` / `CLIPLoaderGGUF` nodes; its Qwen3-4B encoder auto-detects to the z_image text encoder (CLIPLoader type left non-flux), and it reuses the Flux `ae.safetensors` VAE — no new VAE download. PyTorch nightly overrides the stable torch from `requirements.txt`. Memory: ~14 GB resident; coexisting with Gemma 26B (~18 GB) overflows 24 GB — calling app evicts ollama (`"keep_alive": 0`) before invoking ComfyUI. Workflow JSONs under `files/comfyui-workflows/` sync to the install dir.
 - **Whisper.cpp** binds to `127.0.0.1:{WHISPER["internal_port"]}`. Built from source via cmake (the Homebrew formula ships with `-DWHISPER_BUILD_SERVER=OFF`, so brew is not an option). Metal-accelerated; default model `ggml-large-v3-turbo-q8_0.bin` (~874 MB) is ~40x realtime on M4 Pro. POST WAV to `/inference` for transcription. Other formats supported only when whisper-server runs with `--convert` + ffmpeg on the host (currently disabled — clients re-encode to WAV first).
 - **Piper** binds to `127.0.0.1:{PIPER["internal_port"]}`. Pure-Python via `piper-tts[http]` in a uv venv, fronted by a small custom Flask wrapper at `files/piper-server.py` that emits chunked-WAV (default) or chunked-Ogg/Opus (`?format=opus`, ~11x bandwidth reduction, ffmpeg from the Brewfile). `PIPER["voices"]` is a list of slugs (`<lang>-<voice>-<quality>`); all live in the same `/Users/Shared/piper-voices/` dir, daemon serves all of them, and clients pick at request time via `"voice": "<slug>"` in the POST body. `/voices` shape preserved verbatim from upstream so existing clients (../chat) don't have to change. 40+ languages supported upstream.
@@ -109,7 +111,7 @@ Items live in a 1Password vault named `mini`. See `vault.py` docstring for the f
 # generate a new token
 openssl rand -hex 32
 # paste it into the `api_key` hidden field on the matching 1Password item:
-#   mini/ollama, mini/comfyui, mini/whisper, mini/piper, mini/scribe-press, or mini/mlflow
+#   mini/ollama, mini/omlx, mini/comfyui, mini/whisper, mini/piper, mini/scribe-press, or mini/mlflow
 uv run pyinfra inventory.py tasks/secrets.py tasks/caddy.py
 ```
 
@@ -117,7 +119,7 @@ uv run pyinfra inventory.py tasks/secrets.py tasks/caddy.py
 
 ### Enabling / disabling auth
 
-Flip the matching `require_api_key` flag on `OLLAMA`, `COMFYUI`, `WHISPER`, `PIPER`, `SCRIBE_PRESS`, or `MLFLOW` in `group_data/all.py`, then redeploy. Going from True → False removes the matching `/etc/secrets/<service>.env` and switches that site block to a transparent reverse proxy. False → True requires the 1Password item to exist with `api_key` populated, or the matching `vault.<service>_api_key()` getter raises before any file is written.
+Flip the matching `require_api_key` flag on `OLLAMA`, `OMLX`, `COMFYUI`, `WHISPER`, `PIPER`, `SCRIBE_PRESS`, or `MLFLOW` in `group_data/all.py`, then redeploy. Going from True → False removes the matching `/etc/secrets/<service>.env` and switches that site block to a transparent reverse proxy. False → True requires the 1Password item to exist with `api_key` populated, or the matching `vault.<service>_api_key()` getter raises before any file is written.
 
 ### Bumping ComfyUI
 
@@ -170,6 +172,8 @@ Flip `BESZEL["enabled"]` in `group_data/all.py`, then redeploy. False → True n
 | 8191  | Whisper.cpp (loopback only) |
 | 8192  | Caddy → Piper (LAN-facing) |
 | 8193  | Piper (loopback only) |
+| 8194  | Caddy → oMLX + Splash (LAN-facing, when `OMLX["enabled"]`) |
+| 8195  | oMLX (loopback only) |
 | 11434 | Caddy → Ollama (LAN-facing) |
 | 11435 | Ollama (loopback only) |
 

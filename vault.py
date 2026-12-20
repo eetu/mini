@@ -14,6 +14,7 @@ The vault name is the `mini` 1Password vault; override with the OP_VAULT env var
 
 Item / field map (one vault, items named as below):
   ollama         login (unused)  field: api_key (hidden)
+  omlx           login (unused)  field: api_key (hidden)
   comfyui        login (unused)  field: api_key (hidden)
   whisper        login (unused)  field: api_key (hidden)
   piper          login (unused)  field: api_key (hidden)
@@ -24,7 +25,7 @@ Item / field map (one vault, items named as below):
                                  api_token (hidden), api_url (deployed base URL)
   beszel-agent   login (unused)  fields: token (hidden), key (hidden)
 
-The `ollama`, `comfyui`, `whisper`, `piper`, `scribe-press`, and `mlflow` items
+The `ollama`, `omlx`, `comfyui`, `whisper`, `piper`, `scribe-press`, and `mlflow` items
 are only required when their respective `require_api_key` flag is True. Generate
 each token once with `openssl rand -hex 32` and paste it as the `api_key` hidden
 field on the item before deploying with the flag enabled.
@@ -139,6 +140,10 @@ def _api_key(service: str) -> str:
 
 def ollama_api_key() -> str:
     return _api_key("ollama")
+
+
+def omlx_api_key() -> str:
+    return _api_key("omlx")
 
 
 def comfyui_api_key() -> str:

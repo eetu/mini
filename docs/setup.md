@@ -62,7 +62,7 @@ A service can require an `Authorization: Bearer …` header. The keys come from
 
 1. In 1Password, turn on Settings → Developer → Integrate with 1Password CLI.
 2. Create a vault called `mini`, or set `OP_VAULT` to the name of another one.
-3. Add an item for the service, named `ollama`, `comfyui`, `whisper`, `piper`,
+3. Add an item for the service, named `ollama`, `omlx`, `comfyui`, `whisper`, `piper`,
    `scribe-press` or `mlflow`. Give it a hidden field `api_key` holding the output of
    `openssl rand -hex 32`.
 4. Set that service's `require_api_key` to `True` in `group_data/all.py`, and deploy.

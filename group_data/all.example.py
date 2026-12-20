@@ -74,6 +74,64 @@ OLLAMA = {
     "models_path": "/Users/Shared/ollama-models",
 }
 
+# oMLX + Splash — native Apple Silicon MLX inference server with continuous
+# batching and a two-tier RAM + paged SSD KV cache (https://github.com/jundot/omlx).
+# Runs side-by-side with Ollama on its own port so you can benchmark before
+# retiring Ollama. Set `enabled` to False to tear the daemon down without
+# deleting downloaded weights.
+OMLX = {
+    "enabled": True,
+    # Pin the official oMLX.app release from https://github.com/jundot/omlx/releases
+    # (pre-compiled with native custom Metal kernels; avoids requiring full Xcode
+    # on the Mini, which the Homebrew formula needs for --with-custom-kernel).
+    "version": "0.8.7",
+    # Caddy listens on `port` (LAN-facing); oMLX listens on `internal_port` (127.0.0.1 only).
+    "port": 8194,
+    "internal_port": 8195,
+    # When True, Caddy enforces `Authorization: Bearer $OMLX_API_KEY` on every request.
+    # Token comes from the `omlx` 1Password item, field `api_key`.
+    "require_api_key": False,
+    # Models live in the two-level `<owner>/<repo>` structure oMLX scans natively;
+    # paged SSD KV cache stores evicted prefix blocks as safetensors. Both paths
+    # are excluded from Time Machine + Spotlight by tasks/storage.py.
+    "models_path": "/Users/Shared/omlx-models",
+    "cache_path": "/Users/Shared/omlx-cache",
+    "ssd_cache_max_size": "20GB",
+    # Unified memory guard ceiling in GB on a 24 GB Mac mini (leaves ~6 GB
+    # for macOS + Whisper + Piper). Passed as `--memory-guard-gb`.
+    "memory_guard_gb": 18,
+    # Idle unload timeout in seconds (900 = 15m, matches OLLAMA["keep_alive"]).
+    "default_model_ttl": 900,
+    # When True, passes `--headless` (disables oMLX's `/admin` web UI). Leaving
+    # False keeps `/admin` reachable on LAN for KV-cache and engine inspection.
+    "headless": False,
+    # HuggingFace MLX repos downloaded into `<models_path>/<owner>/<repo>`.
+    "models": [
+        "mlx-community/gemma-4-26b-a4b-4bit",
+        "mlx-community/gemma-4-e4b-it-4bit",
+        "mlx-community/embeddinggemma-300m-bf16",
+    ],
+    # Splash external engine (`incoai/tap/splash`) for DFlash 2 speculative
+    # decoding on supported GGUF models. Each entry pulls a GGUF quant (either
+    # via `allow_patterns` + `model_id` for single-file or sharded repos, or
+    # `file` for an exact filename) plus its matching DFlash2 draft repo into
+    # `models_path` and marks the model with `"external_engine": "splash"` in
+    # oMLX's model_settings.json. Qwen4-35B-A3B (MoE, 3B active, Engram SSD
+    # offload) at UD-IQ4_XS fits 24 GB Macs comfortably; swap to Qwen3.8-27B
+    # or UD-Q4_K_M as needed.
+    "splash": {
+        "enabled": True,
+        "models": [
+            {
+                "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+                "model_id": "Qwen4-35B-A3B-UD-IQ4_XS",
+                "allow_patterns": ["*UD-IQ4_XS*.gguf", "*UD-IQ4_XS*/*", "mmproj*.gguf"],
+                "draft_repo": "incoai/Qwen4-35B-A3B-DFlash2",
+            },
+        ],
+    },
+}
+
 # Disk space alert threshold (GB). When free space on the volume containing
 # /Users/Shared drops below this, tasks/diskalert.py emits a `user.warn`
 # entry to the macOS unified log every hour. 20 GB leaves ~2x headroom for a
